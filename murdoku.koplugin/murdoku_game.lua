@@ -61,6 +61,13 @@ local function fmtTime(secs)
     return string.format("%d:%02d", m, s)
 end
 
+local DISPLAY_MODES = {
+    { id = "grayscale", label = "Grayscale" },
+    { id = "color", label = "Color" },
+}
+local DISPLAY_MODE_LABELS = {}
+for _, mode in ipairs(DISPLAY_MODES) do DISPLAY_MODE_LABELS[mode.id] = mode.label end
+
 local Game = InputContainer:extend{
     puzzle = nil,
     entry = nil,      -- catalogue entry (title, difficulty...)
@@ -71,10 +78,15 @@ local Game = InputContainer:extend{
 function Game:init()
     local p = self.puzzle
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    local display_mode = Store.getOption("display_mode")
+    if not DISPLAY_MODE_LABELS[display_mode] then
+        display_mode = Screen:isColorEnabled() and "color" or "grayscale"
+    end
     self.options = {
         room_names = Store.getOption("room_names", true),
         highlight = Store.getOption("highlight", true),
         textures = Store.getOption("textures", false),
+        display_mode = display_mode,
     }
     local saved = Store.loadState(p.id)
     self.state = {
@@ -721,15 +733,52 @@ function Game:showQuickTips()
     })
 end
 
+function Game:toggleOption(name)
+    self.options[name] = not self.options[name]
+    Store.setOption(name, self.options[name])
+    self:refresh()
+end
+
+function Game:setDisplayMode(mode)
+    if not DISPLAY_MODE_LABELS[mode] then return false end
+    self.options.display_mode = mode
+    Store.setOption("display_mode", mode)
+    if self.panel then self.panel:build() end
+    self:refreshDisplay(false)
+    return true
+end
+
+function Game:refreshDisplay(force_full)
+    if self.options.display_mode == "color" then
+        UIManager:setDirty(self, function() return "full", nil, true end)
+    elseif force_full then
+        UIManager:setDirty(self, "full")
+    else
+        UIManager:setDirty(self, "flashui")
+    end
+end
+
+function Game:showDisplayMenu()
+    local dialog
+    local function close() UIManager:close(dialog) end
+    local buttons = {}
+    for _, mode in ipairs(DISPLAY_MODES) do
+        local mode_id, label = mode.id, mode.label
+        buttons[#buttons + 1] = { { text = (self.options.display_mode == mode_id and "✓ " or "") .. label,
+            callback = function() close(); self:setDisplayMode(mode_id) end } }
+    end
+    buttons[#buttons + 1] = { { text = "Back", callback = function() close(); self:showMenu() end } }
+    dialog = ButtonDialog:new{ title = "Display", buttons = buttons }
+    UIManager:show(dialog)
+end
+
 function Game:showMenu()
     local p = self.puzzle
     local dialog
     local function close() UIManager:close(dialog) end
     local function toggle(name)
-        self.options[name] = not self.options[name]
-        Store.setOption(name, self.options[name])
         close()
-        self:refresh()
+        self:toggleOption(name)
     end
     dialog = ButtonDialog:new{
         title = p.title,
@@ -750,7 +799,10 @@ function Game:showMenu()
                 callback = function() toggle("room_names") end } },
             { { text = (self.options.textures and "☑" or "☐") .. " Area textures",
                 callback = function() toggle("textures") end },
-              { text = "Quick tips", callback = function() close(); self:showQuickTips() end } },
+              { text = "Display: " .. DISPLAY_MODE_LABELS[self.options.display_mode],
+                callback = function() close(); self:showDisplayMenu() end } },
+                        { { text = "Quick tips", callback = function() close(); self:showQuickTips() end },
+                            { text = "Refresh screen", callback = function() close(); self:refreshDisplay(true) end } },
             { { text = "Clear X marks & notes", callback = function()
                     close()
                     self:action(function()
@@ -854,7 +906,7 @@ function Game:onCloseWidget()
 end
 
 function Game:onShow()
-    UIManager:setDirty(self, "full")
+    self:refreshDisplay(true)
     if not Store.getOption("seen_quick_tips", false) then
         Store.setOption("seen_quick_tips", true)
         UIManager:nextTick(function() self:showQuickTips() end)

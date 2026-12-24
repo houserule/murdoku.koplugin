@@ -2,11 +2,11 @@
 Custom-painted widgets for the Murdoku game screen:
   * Board      – the crime scene grid
 
-All drawing is done straight onto the blitbuffer with greys only, so it stays
-crisp on e-ink.
+Drawing uses greys by default, with optional color fills on color screens.
 --]]
 
 local Blitbuffer = require("ffi/blitbuffer")
+local DataStorage = require("datastorage")
 local Device = require("device")
 local Font = require("ui/font")
 local Geom = require("ui/geometry")
@@ -17,10 +17,15 @@ local Size = require("ui/size")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local Puzzle = require("murdoku_puzzle")
+local SVG = require("murdoku_svg")
 local Screen = Device.screen
 
 local C = Blitbuffer
 local AREA_TINTS = { C.COLOR_WHITE, C.COLOR_GRAY_E, C.Color8(0xF6), C.COLOR_GRAY_D }
+local COLOR_AREA_TINTS = {
+    C.colorFromString("#F8CFC2"), C.colorFromString("#CBE8DA"),
+    C.colorFromString("#CCDFF6"), C.colorFromString("#F8E3A7"),
+}
 -- Squares nobody can stand on: dark fill, white icon/label.
 local BLOCKED = C.Color8(0x58)
 
@@ -205,14 +210,44 @@ end
 -- object's name if there is no icon.
 local lfs = require("libs/libkoreader-lfs")
 local ICON_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or ".") .. "/icons/"
+local ICON_CACHE_DIR = DataStorage:getDataDir() .. "/murdoku/icons/"
+local ICON_COLORS = { "#B9473F", "#287B70", "#396FB0", "#B87528" }
+local ICON_LIGHT_COLORS = { "#F0A59A", "#9CD1C1", "#A6C4EF", "#E9C07A" }
+
+local function colorIconFile(fn, id, white)
+    local icon_id = tostring(id):gsub("[^%w_-]", "_")
+    local color_index = ((tonumber(id) or 1) - 1) % #ICON_COLORS + 1
+    local color = (white and ICON_LIGHT_COLORS or ICON_COLORS)[color_index]
+    local color_file = ICON_CACHE_DIR .. "v1_" .. icon_id .. (white and "_light.svg" or ".svg")
+    if lfs.attributes(color_file, "mode") == "file" then return color_file end
+
+    local source = io.open(fn, "r")
+    if not source then return fn end
+    local svg = source:read("*a")
+    source:close()
+    local recolored = SVG.recolorFills(svg, color)
+    if recolored == svg then return fn end
+
+    local root = DataStorage:getDataDir() .. "/murdoku"
+    if lfs.attributes(root, "mode") ~= "directory" then lfs.mkdir(root) end
+    local cache = DataStorage:getDataDir() .. "/murdoku/icons"
+    if lfs.attributes(cache, "mode") ~= "directory" then lfs.mkdir(cache) end
+    local output = io.open(color_file, "w")
+    if not output then return fn end
+    output:write(recolored)
+    output:close()
+    return color_file
+end
 
 function Board:icon(id, white, size)
     self.icons = self.icons or {}
-    local key = id .. (white and "w" or "b") .. size
+    local color_mode = self.game.options.display_mode == "color"
+    local key = id .. (white and "w" or "b") .. (color_mode and "c" or "g") .. size
     local w = self.icons[key]
     if w == nil then
         local fn = ICON_DIR .. (white and "w/" or "") .. id .. ".svg"
         if lfs.attributes(fn, "mode") == "file" then
+            if color_mode then fn = colorIconFile(fn, id, white) end
             local ImageWidget = require("ui/widget/imagewidget")
             w = ImageWidget:new{ file = fn, width = size, height = size, alpha = true, is_icon = true }
         else
@@ -293,6 +328,8 @@ function Board:paintTo(bb, x, y)
     local cs = self.cell
     local ox, oy = x + self.label_w, y + self.label_h
     local opts = g.options
+    local display_mode = opts.display_mode or "grayscale"
+    local use_color = display_mode == "color"
 
     bb:paintRect(x, y, self.dimen.w, self.dimen.h, C.COLOR_WHITE)
 
@@ -329,7 +366,14 @@ function Board:paintTo(bb, x, y)
             elseif blocked then
                 bb:paintRect(cx, cy, cs, cs, BLOCKED)
             else
-                bb:paintRect(cx, cy, cs, cs, AREA_TINTS[self.tint[cell.area]] or C.COLOR_WHITE)
+                local tint_index = self.tint[cell.area]
+                if use_color then
+                    local tint = COLOR_AREA_TINTS[tint_index]
+                    if Screen.night_mode then tint = tint:invert() end
+                    bb:paintRectRGB32(cx, cy, cs, cs, tint)
+                else
+                    bb:paintRect(cx, cy, cs, cs, AREA_TINTS[tint_index] or C.COLOR_WHITE)
+                end
                 self:paintTexture(bb, cell, cx, cy, cs)
                 local notes = state.notes[k]
                 if g.locate_notes and selected and notes and notes[selected] then

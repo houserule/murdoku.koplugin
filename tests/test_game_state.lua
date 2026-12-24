@@ -22,6 +22,12 @@ package.preload.murdoku_puzzle = function()
 end
 
 local Game = require("murdoku_game")
+local Store = require("murdoku_store")
+local UIManager = require("ui/uimanager")
+local stored_options = {}
+local dirty_update
+Store.setOption = function(name, value) stored_options[name] = value end
+UIManager.setDirty = function(_, update) dirty_update = update end
 local game = setmetatable({
     puzzle = { w = 3, h = 3 },
     state = {
@@ -108,5 +114,20 @@ game:onSuspectTap(1)
 assert(game.selected == 1 and game.locate_notes)
 game:setTool("mark")
 assert(game.selected == nil and not game.locate_notes)
+
+-- Display-mode changes persist, request the expected refresh, and reject invalid modes.
+game.options = { display_mode = "grayscale" }
+assert(game:setDisplayMode("color"))
+assert(game.options.display_mode == "color" and stored_options.display_mode == "color")
+local refresh_kind, refresh_region, dithered = dirty_update()
+assert(refresh_kind == "full" and refresh_region == nil and dithered)
+assert(game:setDisplayMode("grayscale"))
+assert(game.options.display_mode == "grayscale" and stored_options.display_mode == "grayscale")
+assert(dirty_update == "flashui")
+game:refreshDisplay(true)
+assert(dirty_update == "full")
+assert(not game:setDisplayMode("original"))
+assert(not game:setDisplayMode("unknown"))
+assert(game.options.display_mode == "grayscale" and stored_options.display_mode == "grayscale")
 
 print("Game state checks passed")
