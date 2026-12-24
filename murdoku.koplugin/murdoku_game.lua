@@ -450,6 +450,7 @@ end
 
 function Game:toggleNote(i, r, c)
     local k = r .. "," .. c
+    if self.state.marks[k] or self:occupantAt(r, c) or not Puzzle.standable(self.puzzle, r, c) then return end
     local notes = deepcopy(self.state.notes[k] or {})
     notes[i] = not notes[i] or nil
     if next(notes) == nil then notes = nil end
@@ -577,7 +578,7 @@ function Game:onCellsSwipe(cells)
             for _, rc in ipairs(cells) do
                 local r, c = rc[1], rc[2]
                 local k = r .. "," .. c
-                if Puzzle.standable(p, r, c) and not self:occupantAt(r, c) then
+                if Puzzle.standable(p, r, c) and not self:occupantAt(r, c) and not self.state.marks[k] then
                     local notes = self.state.notes[k] or {}
                     if not notes[suspect] then
                         notes = deepcopy(notes)

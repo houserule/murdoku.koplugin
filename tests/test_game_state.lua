@@ -29,7 +29,14 @@ local dirty_update
 Store.setOption = function(name, value) stored_options[name] = value end
 UIManager.setDirty = function(_, update) dirty_update = update end
 local game = setmetatable({
-    puzzle = { w = 3, h = 3 },
+    puzzle = {
+        w = 3, h = 3,
+        cells = {
+            { { void = false }, { void = false }, { void = false } },
+            { { void = false }, { void = false }, { void = false } },
+            { { void = false }, { void = false }, { void = false } },
+        },
+    },
     state = {
         placed = {}, marks = {}, history = {}, solved = false,
         notes = {
@@ -73,6 +80,15 @@ assert(game.state.marks["2,2"] and game.state.notes["2,2"] == nil)
 game:undo()
 assert(game.state.marks["2,2"] == nil and game.state.notes["2,2"][1] and game.state.notes["2,2"][2])
 
+-- Tapping an X with a suspect selected does not place or toggle a candidate note.
+game.selected = 1
+game.state.notes["1,1"] = nil
+game.state.marks["1,1"] = true
+game:onCellTap(1, 1)
+assert(game.state.marks["1,1"] and game.state.notes["1,1"] == nil)
+game.state.marks["1,1"] = nil
+game.selected = nil
+
 -- Automatic row and column Xs also clear candidate notes on crossed squares.
 game.state.notes["1,3"] = { [2] = true }
 game:place(1, 3, 3)
@@ -88,21 +104,22 @@ assert(game.state.marks["1,1"] and game.state.notes["1,1"] == nil)
 game:undo()
 assert(game.state.marks["1,1"] == nil and game.state.notes["1,1"][2])
 
--- Swiping with a suspect selected adds their note across the cells in one action.
+-- A suspect swipe adds notes in one action but skips squares already marked with X.
 game.selected = 1
 game.state.notes["2,1"] = { [2] = true }
-game.state.notes["2,2"] = { [2] = true }
+game.state.notes["2,2"] = nil
+game.state.marks["2,2"] = true
 game.state.notes["2,3"] = nil
 game:onCellsSwipe({ { 2, 1 }, { 2, 2 }, { 2, 3 } })
 assert(game.state.notes["2,1"][1] and game.state.notes["2,1"][2])
-assert(game.state.notes["2,2"][1] and game.state.notes["2,2"][2])
-assert(game.state.notes["2,3"][1] and not game.state.marks["2,1"] and not game.state.marks["2,2"]
-    and not game.state.marks["2,3"])
--- Undo removes the newly added notes while retaining candidates that were already marked.
+assert(game.state.notes["2,2"] == nil and game.state.marks["2,2"])
+assert(game.state.notes["2,3"][1] and not game.state.marks["2,1"] and not game.state.marks["2,3"])
+-- Undo removes notes added on unmarked squares and leaves the X untouched.
 game:undo()
 assert(game.state.notes["2,1"][1] == nil and game.state.notes["2,1"][2])
-assert(game.state.notes["2,2"][1] == nil and game.state.notes["2,2"][2])
+assert(game.state.notes["2,2"] == nil and game.state.marks["2,2"])
 assert(game.state.notes["2,3"] == nil)
+game.state.marks["2,2"] = nil
 
 -- Candidate-note highlighting persists across suspect changes and clears when selecting a tool.
 game.selected = 1
