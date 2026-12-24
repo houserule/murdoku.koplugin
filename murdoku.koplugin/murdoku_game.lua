@@ -353,15 +353,12 @@ function Game:action(fn)
 end
 
 function Game:undo()
-    if self.state.solved then
-        UIManager:show(InfoMessage:new{ text = "This case is closed. Use Restart case to play it again.", timeout = 2 })
-        return
-    end
     local h = table.remove(self.state.history)
     if not h then
         UIManager:show(InfoMessage:new{ text = "Nothing to undo.", timeout = 1 })
         return
     end
+    self.state.solved = false
     for i = #h, 1, -1 do
         local field, key, old = h[i][1], h[i][2], h[i][3]
         self.state[field][key] = old
@@ -634,9 +631,6 @@ function Game:check(auto)
         if not self.state.solved then
             self:bankTime()
             self.state.solved = true
-            -- a clean final board: no notes, no X marks
-            self.state.marks = {}
-            self.state.notes = {}
             self.selected = nil
             self.tool = nil
             self.highlight = nil
@@ -909,6 +903,7 @@ function Game:save()
 end
 
 function Game:onClose()
+    if self.state.solved then self.state.history = {} end
     self:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end

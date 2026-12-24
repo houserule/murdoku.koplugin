@@ -24,6 +24,8 @@ end
 local Game = require("murdoku_game")
 local Store = require("murdoku_store")
 local UIManager = require("ui/uimanager")
+local InfoMessage = require("ui/widget/infomessage")
+local Puzzle = require("murdoku_puzzle")
 local stored_options = {}
 local dirty_update
 Store.setOption = function(name, value) stored_options[name] = value end
@@ -278,5 +280,58 @@ assert(dirty_update == "full")
 assert(not game:setDisplayMode("original"))
 assert(not game:setDisplayMode("unknown"))
 assert(game.options.display_mode == "grayscale" and stored_options.display_mode == "grayscale")
+
+-- Solving keeps notes, X marks, and history; Undo reopens the case and undoes one action.
+local original_check = Puzzle.check
+local original_show = UIManager.show
+local original_close = UIManager.close
+local original_info_new = InfoMessage.new
+local original_save_state = Store.saveState
+local saved_state
+Puzzle.check = function() return { solved = true } end
+UIManager.show = function() end
+InfoMessage.new = function(_, message) return message end
+Store.saveState = function(_, state) saved_state = state end
+game.bankTime = function() end
+game.updateTitle = function() end
+game.puzzle.has_solution = true
+game.puzzle.murderer = 1
+game.puzzle.victim = 2
+game.puzzle.suspects = { { name = "Mira" }, { name = "Noah" } }
+game.state = {
+    placed = {}, marks = { ["1,2"] = true }, notes = { ["2,1"] = { [2] = true } },
+    history = {}, solved = false,
+}
+game:action(function() game:change("placed", 1, { 1, 1 }) end)
+local solve_history_count = #game.state.history
+game:check()
+assert(game.state.solved)
+assert(game.state.marks["1,2"] and game.state.notes["2,1"][2])
+assert(#game.state.history == solve_history_count)
+assert(saved_state.solved and #saved_state.history == solve_history_count)
+game:undo()
+assert(not game.state.solved and game.state.placed[1] == nil)
+assert(game.state.marks["1,2"] and game.state.notes["2,1"][2])
+assert(#game.state.history == solve_history_count - 1)
+
+-- Closing a solved case discards undo history but keeps its solved board state.
+game:action(function() game:change("marks", "3,2", true) end)
+game:check()
+UIManager.close = function() end
+game.puzzle.id = "test-case"
+game:onClose()
+assert(game.state.solved and #game.state.history == 0)
+assert(saved_state.solved and #saved_state.history == 0)
+assert(saved_state.marks["1,2"] and saved_state.marks["3,2"])
+assert(saved_state.notes["2,1"][2])
+-- Closing an unsolved case still saves its undo history.
+game.state.solved = false
+game:onClose()
+assert(#game.state.history == 1 and #saved_state.history == 1)
+Store.saveState = original_save_state
+UIManager.close = original_close
+Puzzle.check = original_check
+UIManager.show = original_show
+InfoMessage.new = original_info_new
 
 print("Game state checks passed")
