@@ -410,6 +410,17 @@ function Game:toggleNote(i, r, c)
     self:action(function() self:change("notes", k, notes) end)
 end
 
+function Game:clearSuspectNotes(i)
+    for k, notes in pairs(self.state.notes) do
+        if notes[i] then
+            local updated = deepcopy(notes)
+            updated[i] = nil
+            if next(updated) == nil then updated = nil end
+            self:change("notes", k, updated)
+        end
+    end
+end
+
 -- Remove the automatic X marks a placed person put on their row and column,
 -- keeping hand-made X marks and squares still crossed by someone else.
 function Game:clearAutoMarks(i)
@@ -444,6 +455,7 @@ function Game:place(i, r, c)
     self:action(function()
         if who then self:clearAutoMarks(who); self:change("placed", who, nil) end
         self:clearAutoMarks(i)
+        self:clearSuspectNotes(i)
         self:change("placed", i, { r, c })
         self:change("marks", k, nil)
         self:change("notes", k, nil)
