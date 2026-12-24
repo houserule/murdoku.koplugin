@@ -396,10 +396,15 @@ function Game:erase(r, c)
     end)
 end
 
+function Game:changeMark(k, value)
+    self:change("marks", k, value)
+    if value then self:change("notes", k, nil) end
+end
+
 function Game:toggleMark(r, c)
     local k = r .. "," .. c
     if self:occupantAt(r, c) or not Puzzle.standable(self.puzzle, r, c) then return end
-    self:action(function() self:change("marks", k, not self.state.marks[k] or nil) end)
+    self:action(function() self:changeMark(k, not self.state.marks[k] or nil) end)
 end
 
 function Game:toggleNote(i, r, c)
@@ -463,7 +468,7 @@ function Game:place(i, r, c)
             local mk = rr .. "," .. cc
             if (rr ~= r or cc ~= c) and Puzzle.standable(p, rr, cc) and not self:occupantAt(rr, cc)
                     and not self.state.marks[mk] then
-                self:change("marks", mk, "auto")
+                self:changeMark(mk, "auto")
             end
         end
         for cc = 1, p.w do cross(r, cc) end
@@ -536,7 +541,7 @@ function Game:onCellsSwipe(cells)
         for _, rc in ipairs(cells) do
             local k = rc[1] .. "," .. rc[2]
             if Puzzle.standable(p, rc[1], rc[2]) and not self:occupantAt(rc[1], rc[2]) then
-                self:change("marks", k, (not all_marked) or nil)
+                self:changeMark(k, (not all_marked) or nil)
             end
         end
     end)

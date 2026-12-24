@@ -47,4 +47,27 @@ assert(game.state.placed[1] == nil)
 assert(game.state.notes["1,1"][1] and game.state.notes["1,1"][2])
 assert(game.state.notes["1,2"][1] and game.state.notes["2,1"][1])
 
+-- Adding a manual X clears every candidate note on that square.
+game.state.notes["2,2"] = { [1] = true, [2] = true }
+game:toggleMark(2, 2)
+assert(game.state.marks["2,2"] and game.state.notes["2,2"] == nil)
+-- Undo removes the X and restores those candidate notes.
+game:undo()
+assert(game.state.marks["2,2"] == nil and game.state.notes["2,2"][1] and game.state.notes["2,2"][2])
+
+-- Automatic row and column Xs also clear candidate notes on crossed squares.
+game.state.notes["1,3"] = { [2] = true }
+game:place(1, 3, 3)
+assert(game.state.marks["1,3"] == "auto" and game.state.notes["1,3"] == nil)
+-- Undo removes the placement and restores notes cleared by its automatic Xs.
+game:undo()
+assert(game.state.placed[1] == nil and game.state.notes["1,3"][2])
+
+-- Swipe marking clears notes on newly crossed squares and undo restores them.
+game.state.notes["1,1"] = { [2] = true }
+game:onCellsSwipe({ { 1, 1 } })
+assert(game.state.marks["1,1"] and game.state.notes["1,1"] == nil)
+game:undo()
+assert(game.state.marks["1,1"] == nil and game.state.notes["1,1"][2])
+
 print("Game state checks passed")
