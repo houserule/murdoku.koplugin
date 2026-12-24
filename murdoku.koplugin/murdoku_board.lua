@@ -18,6 +18,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local Puzzle = require("murdoku_puzzle")
 local SVG = require("murdoku_svg")
+local BoardLayout = require("murdoku_boardlayout")
 local Screen = Device.screen
 
 local C = Blitbuffer
@@ -179,10 +180,8 @@ function Board:computeRoomLabels()
             c = c + run
         end
     end
-    self.under_label = {}
     for area, b in pairs(best) do
         self.room_label[b.r .. "," .. b.c] = { name = p.rooms[area].name, span = b.span }
-        for c = b.c, b.c + b.span - 1 do self.under_label[b.r .. "," .. c] = true end
     end
 end
 
@@ -258,26 +257,42 @@ function Board:icon(id, white, size)
     return w
 end
 
-function Board:paintObject(bb, id, obj, blocked, cx, cy, cs, marked)
+function Board:paintObject(bb, id, obj, blocked, cx, cy, cs, marked, has_carpet)
     local pad = math.max(2, math.floor(cs * 0.08))
-    local size = math.floor(cs * (blocked and 0.72 or 0.62))
+    local note_height = self.f_note.ftsize:getHeightAndAscender()
+    local icon_pad = math.max(2, math.floor(cs * 0.04))
+    local left, right = cx + icon_pad, cx + cs - icon_pad
+    if has_carpet and not blocked then
+        local carpet_size = math.floor(cs * 0.22)
+        right = cx + cs - carpet_size - 2 * icon_pad
+    end
+
+    local size, ix, iy
+    if blocked then
+        size = math.floor(cs * 0.72)
+        ix = math.floor(cx + (cs - size) / 2)
+        iy = math.floor(cy + (cs - size) / 2)
+    else
+        ix, iy, size = BoardLayout.noteSafeBox(cx, cy, cs, math.floor(cs * 0.62), note_height, left, right)
+    end
     local img = self:icon(id, blocked, size)
     if img then
-        local ix = math.floor(cx + (cs - size) / 2)
-        local iy = math.floor(cy + (cs - size) / 2 + (blocked and 0 or cs * 0.06))
         img:paintTo(bb, ix, iy)
         if marked then bb:lightenRect(ix, iy, size, size, 0.65) end
         return
     end
-    local f, label = self:objectLabel(obj.name, cs - 2 * pad)
     if blocked then
+        local f, label = self:objectLabel(obj.name, cs - 2 * pad)
         drawCentered(bb, f, label, cx + cs / 2, cy + cs / 2, C.COLOR_WHITE)
     elseif not marked then
-        local fh = self.f_object.ftsize:getHeightAndAscender()
+        local f, label = self:objectLabel(obj.name, right - left)
+        local fh = f.ftsize:getHeightAndAscender()
         local bh = math.floor(fh + pad)
-        local by = math.floor(cy + cs - pad - bh)
-        bb:paintBorder(cx + pad, by, cs - 2 * pad, bh, 2, C.COLOR_GRAY_5)
-        drawCentered(bb, f, label, cx + cs / 2, by + bh / 2, C.COLOR_GRAY_2)
+        local content_top = cy + math.max(2, math.floor(cs * 0.06))
+        local content_bottom = BoardLayout.noteTop(cy, cs, note_height) - math.max(2, math.floor(cs * 0.03))
+        local by = math.floor(content_top + (content_bottom - content_top - bh) / 2)
+        bb:paintBorder(left, by, right - left, bh, 2, C.COLOR_GRAY_5)
+        drawCentered(bb, f, label, (left + right) / 2, by + bh / 2, C.COLOR_GRAY_2)
     end
 end
 
@@ -382,27 +397,31 @@ function Board:paintTo(bb, x, y)
                 if hl[k] then self:paintHighlight(bb, cx, cy, cs) end
             end
             if cell.carpet and not cell.void and not blocked then
-                -- rug icon: full size on a bare carpet, small in the corner under an object
+                -- Keep carpet art above the note strip; use a separate corner lane under objects.
                 local alone = not obj
-                local size = math.floor(cs * (alone and 0.62 or 0.3))
-                local img = self:icon(5, false, size)
-                if img and not (who and alone) then
+                if not (who and alone) then
+                    local note_height = self.f_note.ftsize:getHeightAndAscender()
+                    local size = math.floor(cs * (alone and 0.62 or 0.22))
                     local ix, iy
                     if alone then
-                        ix = math.floor(cx + (cs - size) / 2)
-                        iy = math.floor(cy + (cs - size) / 2 + cs * 0.06)
+                        ix, iy, size = BoardLayout.noteSafeBox(cx, cy, cs, size, note_height)
                     else
                         local pad = math.max(2, math.floor(cs * 0.04))
-                        ix, iy = cx + cs - size - pad, cy + cs - size - pad
+                        local right = cx + cs - pad
+                        ix, iy, size = BoardLayout.noteSafeBox(cx, cy, cs, size, note_height,
+                            right - size, right, true, true)
                     end
-                    img:paintTo(bb, ix, iy)
-                    if state.marks[k] then bb:lightenRect(ix, iy, size, size, 0.65) end
+                    local img = self:icon(5, false, size)
+                    if img then
+                        img:paintTo(bb, ix, iy)
+                        if state.marks[k] then bb:lightenRect(ix, iy, size, size, 0.65) end
+                    end
                 end
             end
 
             -- object
             if obj and not cell.void and not (who and not blocked) then
-                self:paintObject(bb, cell.obj, obj, blocked, cx, cy, cs, state.marks[k] and true)
+                self:paintObject(bb, cell.obj, obj, blocked, cx, cy, cs, state.marks[k] and true, cell.carpet)
             end
 
             -- player marks
@@ -425,9 +444,9 @@ function Board:paintTo(bb, x, y)
                 end
             elseif not cell.void and not blocked then
                 if state.marks[k] then
-                    local sz = math.floor(cs * 0.5)
-                    drawCross(bb, math.floor(cx + (cs - sz) / 2), math.floor(cy + (cs - sz) / 2), sz,
-                        math.max(2, math.floor(cs / 18)), C.COLOR_BLACK)
+                    local note_height = self.f_note.ftsize:getHeightAndAscender()
+                    local x, y, size = BoardLayout.noteSafeBox(cx, cy, cs, math.floor(cs * 0.5), note_height)
+                    drawCross(bb, x, y, size, math.min(size, math.max(2, math.floor(cs / 18))), C.COLOR_BLACK)
                 end
                 local notes = state.notes[k]
                 if notes then
@@ -440,11 +459,7 @@ function Board:paintTo(bb, x, y)
                         text = fitText(self.f_note, text, cs - 6, true)
                         local w = textWidth(self.f_note, text, true)
                         local h = self.f_note.ftsize:getHeightAndAscender()
-                        local ny = cy + math.floor(cs * 0.06) + math.floor(self.thick / 2)
-                        -- below an X, or under an area name, the notes go at the bottom
-                        if state.marks[k] or (opts.room_names and self.under_label[k]) then
-                            ny = cy + cs - h - math.floor(cs * 0.04)
-                        end
+                        local ny = BoardLayout.noteTop(cy, cs, h)
                         bb:paintRect(math.floor(cx + (cs - w) / 2) - 2, ny, w + 4, h, C.COLOR_WHITE)
                         drawLeft(bb, self.f_note, text, math.floor(cx + (cs - w) / 2), ny, C.COLOR_BLACK, true)
                     end
