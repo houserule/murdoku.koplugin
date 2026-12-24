@@ -34,6 +34,9 @@ local game = setmetatable({
     },
 }, { __index = Game })
 game.afterChange = function() end
+game.refresh = function() end
+game.updateHighlight = function() end
+game.updateClue = function() end
 
 -- Fixing suspect 1 clears their notes everywhere, but keeps other suspects' notes.
 game:place(1, 3, 3)
@@ -85,5 +88,16 @@ game:undo()
 assert(game.state.notes["2,1"][1] == nil and game.state.notes["2,1"][2])
 assert(game.state.notes["2,2"][1] == nil and game.state.notes["2,2"][2])
 assert(game.state.notes["2,3"] == nil)
+
+-- Candidate-note highlighting persists across suspect changes and clears when selecting a tool.
+game.selected = 1
+game:toggleNoteLocator()
+assert(game.locate_notes)
+game:select(2)
+assert(game.selected == 2 and game.locate_notes)
+game:onSuspectTap(1)
+assert(game.selected == 1 and game.locate_notes)
+game:setTool("mark")
+assert(game.selected == nil and not game.locate_notes)
 
 print("Game state checks passed")

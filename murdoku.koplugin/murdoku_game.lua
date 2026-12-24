@@ -97,6 +97,7 @@ function Game:init()
     self.state.history = self.state.history or {}
     self.tool = nil      -- nil | "mark" | "erase"
     self.selected = nil
+    self.locate_notes = false
     self.started_at = Game.now()
     self:updateConflicts()
 
@@ -139,6 +140,10 @@ function Game:buildLayout()
                   active = toolActive("mark"), callback = function() self:setTool("mark") end },
                 { id = "erase", icon = "eraser", label = "Eraser: each tap clears a square.",
                   active = toolActive("erase"), callback = function() self:setTool("erase") end },
+                                { id = "locate", icon = "crosshair", label = "Highlight candidate notes for the selected suspect.",
+                                    active = function() return self.locate_notes end,
+                                    enabled = function() return self.selected ~= nil end,
+                                    callback = function() self:toggleNoteLocator() end },
                 { id = "undo", icon = "undo-2", label = "Undo", callback = function() self:undo() end },
                 { id = "hint", icon = "lightbulb", label = "Hint",
                   enabled = function() return #p.hints > 0 end, callback = function() self:showHint() end },
@@ -263,7 +268,10 @@ end
 function Game:setTool(tool)
     if self.tool == tool then tool = nil end
     self.tool = tool
-    if tool then self.selected = nil end
+    if tool then
+        self.selected = nil
+        self.locate_notes = false
+    end
     self:updateHighlight()
     self:updateClue()
     self:refresh()
@@ -385,6 +393,12 @@ function Game:select(i)
     self:refresh()
 end
 
+function Game:toggleNoteLocator()
+    if not self.selected then return end
+    self.locate_notes = not self.locate_notes
+    self:refresh()
+end
+
 -- Clear a square: the person on it, its X and its notes (one undo step).
 function Game:erase(r, c)
     local k = r .. "," .. c
@@ -453,6 +467,7 @@ function Game:place(i, r, c)
     local k = r .. "," .. c
     local who = self:occupantAt(r, c)
     self.selected = nil
+    self.locate_notes = false
     if who == i then
         -- holding your own square again takes the person back off the board
         self:action(function() self:clearAutoMarks(i); self:change("placed", i, nil) end)
@@ -583,6 +598,7 @@ function Game:check(auto)
             self.state.marks = {}
             self.state.notes = {}
             self.selected = nil
+            self.locate_notes = false
             self.tool = nil
             self.highlight = nil
             self:save()
@@ -692,6 +708,7 @@ function Game:showQuickTips()
         text = "Quick tips\n\n"
             .. "• Tap a suspect, then tap squares to note where they might be.\n"
             .. "• With a suspect selected, swipe across squares to note them all.\n"
+            .. "• Use the target button to highlight that suspect's noted squares.\n"
             .. "• Hold a square to place the selected suspect there.\n"
             .. "• With nobody selected, a tap crosses a square out.\n"
             .. "• Dark squares are obstacles: nobody can stand there.\n"
@@ -747,6 +764,7 @@ function Game:showMenu()
                                 solved = false, elapsed = 0, hints_shown = 0 }
                             self.started_at = Game.now()
                             self.selected = nil
+                            self.locate_notes = false
                             self.tool = nil
                             self:afterChange()
                         end,

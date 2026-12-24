@@ -165,6 +165,7 @@ M.HOW_TO_PLAY = [[
 <ul>
 <li><b>X</b>: mark mode. Every tap crosses a square out (or back in).</li>
 <li><b>Eraser</b>: every tap clears a square: the person, the X and the notes.</li>
+<li><b>Target</b>: highlights the selected suspect's candidate-note squares with a hatch.</li>
 <li><b>Undo</b>: takes back the last action. There is no limit.</li>
 <li><b>Lightbulb</b>: reveal the next hint.</li>
 <li><b>Check</b>: shows whether the people you've placed are right.</li>
