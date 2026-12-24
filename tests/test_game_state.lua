@@ -196,17 +196,19 @@ for _, settings in ipairs({
     assertHighlight(nil)
 end
 
--- The button cannot enable locator mode without a selected suspect.
+-- Locator mode can be explicitly toggled without a suspect, but draws no boxes.
 game.locate_notes = false
+game:toggleNoteLocator()
+assert(game.locate_notes)
+game:updateHighlight()
+assertHighlight(nil)
 game:toggleNoteLocator()
 assert(not game.locate_notes)
 
 -- Switching suspects keeps locator mode on and changes the highlighted notes.
-game.selected, game.options.highlight = 1, true
-game:toggleNoteLocator()
-assert(not game.locate_notes)
-game:toggleNoteLocator()
-assert(game.locate_notes)
+game.selected, game.options.highlight, game.locate_notes = 1, true, true
+game:updateHighlight()
+assertHighlight(candidate_cells[1])
 game:select(2)
 assert(game.selected == 2 and game.locate_notes)
 assertHighlight(candidate_cells[2])
@@ -232,8 +234,27 @@ assertHighlight(nil)
 game.options.highlight = true
 game:updateHighlight()
 assertHighlight({ ["3,1"] = true })
+
+-- Selecting X keeps locator mode on but shows no boxes without a suspect selected.
+game.locate_notes = true
+game:updateHighlight()
+assertHighlight(candidate_cells[1])
 game:setTool("mark")
-assert(game.selected == nil and not game.locate_notes)
+assert(game.selected == nil and game.locate_notes)
+assertHighlight(nil)
+-- The locator can still be explicitly switched off while X mode is active.
+game:toggleNoteLocator()
+assert(not game.locate_notes)
+
+-- Placing a suspect also clears boxes, but preserves the locator toggle.
+game:onSuspectTap(1)
+game.locate_notes = true
+game:updateHighlight()
+assertHighlight(candidate_cells[1])
+game:place(1, 3, 3)
+assert(game.selected == nil and game.locate_notes)
+game:updateHighlight()
+assertHighlight(nil)
 
 -- Display-mode changes persist, request the expected refresh, and reject invalid modes.
 game.options = { display_mode = "grayscale" }

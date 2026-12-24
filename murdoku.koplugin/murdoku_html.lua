@@ -154,7 +154,7 @@ M.HOW_TO_PLAY = [[
 
 <h2>Controls</h2>
 <ul>
-<li><b>Tap a suspect</b> to select them. Their clue cells are highlighted on the board (you can turn this off in the menu).</li>
+<li><b>Tap a suspect</b> to select them. Their eligible clue squares are outlined on the board (you can turn this off in the menu). The Target button shows their candidate-note squares instead.</li>
 <li>With a suspect selected, <b>tap a square</b> to pencil in a <b>note</b> (a small letter). Tap again to remove it.</li>
 <li>With a suspect selected, <b>hold a square</b> to <b>place</b> them there (a big letter). The rest of their row and column are crossed out for you, and the selection is cleared. Taking them off again removes those automatic X marks; the ones you made stay.</li>
 <li>With nobody selected, <b>tap a square</b> to cross it out with an <b>X</b>, or tap a placed person to select them again (hold another square to move them).</li>
@@ -165,7 +165,7 @@ M.HOW_TO_PLAY = [[
 <ul>
 <li><b>X</b>: mark mode. Every tap crosses a square out (or back in).</li>
 <li><b>Eraser</b>: every tap clears a square: the person, the X and the notes.</li>
-<li><b>Target</b>: highlights the selected suspect's candidate-note squares with a hatch.</li>
+<li><b>Target</b>: replaces clue-square outlines with outlines around the selected suspect's candidate notes. Its setting stays on when you place a suspect or switch to X or Eraser mode, but no squares are outlined until a suspect is selected. Tap it again to turn it off; restarting the case resets it.</li>
 <li><b>Undo</b>: takes back the last action. There is no limit.</li>
 <li><b>Lightbulb</b>: reveal the next hint.</li>
 <li><b>Check</b>: shows whether the people you've placed are right.</li>

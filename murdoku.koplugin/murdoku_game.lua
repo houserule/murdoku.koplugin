@@ -157,7 +157,6 @@ function Game:buildLayout()
                   active = toolActive("erase"), callback = function() self:setTool("erase") end },
                                 { id = "locate", icon = "crosshair", label = "Highlight candidate notes for the selected suspect.",
                                     active = function() return self.locate_notes end,
-                                    enabled = function() return self.selected ~= nil end,
                                     callback = function() self:toggleNoteLocator() end },
                 { id = "undo", icon = "undo-2", label = "Undo", callback = function() self:undo() end },
                 { id = "hint", icon = "lightbulb", label = "Hint",
@@ -285,7 +284,6 @@ function Game:setTool(tool)
     self.tool = tool
     if tool then
         self.selected = nil
-        self.locate_notes = false
     end
     self:updateHighlight()
     self:updateClue()
@@ -420,7 +418,6 @@ function Game:select(i)
 end
 
 function Game:toggleNoteLocator()
-    if not self.selected then return end
     self.locate_notes = not self.locate_notes
     self:updateHighlight()
     self:refresh()
@@ -495,7 +492,6 @@ function Game:place(i, r, c)
     local k = r .. "," .. c
     local who = self:occupantAt(r, c)
     self.selected = nil
-    self.locate_notes = false
     if who == i then
         -- holding your own square again takes the person back off the board
         self:action(function() self:clearAutoMarks(i); self:change("placed", i, nil) end)
@@ -642,7 +638,6 @@ function Game:check(auto)
             self.state.marks = {}
             self.state.notes = {}
             self.selected = nil
-            self.locate_notes = false
             self.tool = nil
             self.highlight = nil
             self:save()
