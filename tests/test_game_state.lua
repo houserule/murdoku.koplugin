@@ -121,6 +121,14 @@ assert(game:setDisplayMode("color"))
 assert(game.options.display_mode == "color" and stored_options.display_mode == "color")
 local refresh_kind, refresh_region, dithered = dirty_update()
 assert(refresh_kind == "full" and refresh_region == nil and dithered)
+-- Color mode uses partial updates between periodic dithered full refreshes.
+for _ = 1, 5 do
+    game:refresh()
+    assert(dirty_update() == "ui")
+end
+game:refresh()
+refresh_kind, refresh_region, dithered = dirty_update()
+assert(refresh_kind == "full" and refresh_region == nil and dithered)
 assert(game:setDisplayMode("grayscale"))
 assert(game.options.display_mode == "grayscale" and stored_options.display_mode == "grayscale")
 assert(dirty_update == "flashui")

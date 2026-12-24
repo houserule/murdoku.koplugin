@@ -68,6 +68,9 @@ local DISPLAY_MODES = {
 local DISPLAY_MODE_LABELS = {}
 for _, mode in ipairs(DISPLAY_MODES) do DISPLAY_MODE_LABELS[mode.id] = mode.label end
 
+-- Bound partial color updates to limit accumulated e-ink ghosting.
+local COLOR_FULL_REFRESH_INTERVAL = 6
+
 local Game = InputContainer:extend{
     puzzle = nil,
     entry = nil,      -- catalogue entry (title, difficulty...)
@@ -320,6 +323,13 @@ function Game:updateClue()
 end
 
 function Game:refresh()
+    if self.options.display_mode == "color" then
+        self.color_refresh_count = (self.color_refresh_count or 0) + 1
+        if self.color_refresh_count >= COLOR_FULL_REFRESH_INTERVAL then
+            self:refreshDisplay(false)
+            return
+        end
+    end
     UIManager:setDirty(self, function() return "ui", self.dimen end)
 end
 
@@ -750,6 +760,7 @@ end
 
 function Game:refreshDisplay(force_full)
     if self.options.display_mode == "color" then
+        self.color_refresh_count = 0
         UIManager:setDirty(self, function() return "full", nil, true end)
     elseif force_full then
         UIManager:setDirty(self, "full")
