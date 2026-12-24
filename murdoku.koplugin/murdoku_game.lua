@@ -574,17 +574,27 @@ function Game:onCellsSwipe(cells)
     local p = self.puzzle
     if self.selected and not self.tool then
         local suspect = self.selected
+        local first_cell = cells[1]
+        local first_key = first_cell and (first_cell[1] .. "," .. first_cell[2])
+        local remove_note = first_key and self.state.notes[first_key]
+                and self.state.notes[first_key][suspect]
         self:action(function()
             for _, rc in ipairs(cells) do
                 local r, c = rc[1], rc[2]
                 local k = r .. "," .. c
-                if Puzzle.standable(p, r, c) and not self:occupantAt(r, c) and not self.state.marks[k] then
-                    local notes = self.state.notes[k] or {}
-                    if not notes[suspect] then
-                        notes = deepcopy(notes)
-                        notes[suspect] = true
+                local current_notes = self.state.notes[k]
+                if remove_note then
+                    if current_notes and current_notes[suspect] then
+                        local notes = deepcopy(current_notes)
+                        notes[suspect] = nil
+                        if next(notes) == nil then notes = nil end
                         self:change("notes", k, notes)
                     end
+                elseif Puzzle.standable(p, r, c) and not self:occupantAt(r, c) and not self.state.marks[k]
+                        and not (current_notes and current_notes[suspect]) then
+                    local notes = deepcopy(current_notes or {})
+                    notes[suspect] = true
+                    self:change("notes", k, notes)
                 end
             end
         end)

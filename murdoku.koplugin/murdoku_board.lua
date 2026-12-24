@@ -19,6 +19,7 @@ local UIManager = require("ui/uimanager")
 local Puzzle = require("murdoku_puzzle")
 local SVG = require("murdoku_svg")
 local BoardLayout = require("murdoku_boardlayout")
+local BoardPath = require("murdoku_boardpath")
 local Screen = Device.screen
 
 local C = Blitbuffer
@@ -120,9 +121,13 @@ function Board:init()
 
     local range = function() return self.dimen end
     self.ges_events = {
+        TouchBoard = { GestureRange:new{ ges = "touch", range = range } },
+        PanBoard = { GestureRange:new{ ges = "pan", range = range } },
+        PanReleaseBoard = { GestureRange:new{ ges = "pan_release", range = range } },
         TapBoard = { GestureRange:new{ ges = "tap", range = range } },
         HoldBoard = { GestureRange:new{ ges = "hold", range = range } },
         SwipeBoard = { GestureRange:new{ ges = "swipe", range = range } },
+        MultiSwipeBoard = { GestureRange:new{ ges = "multiswipe", range = range } },
     }
 end
 
@@ -571,24 +576,63 @@ function Board:onHoldBoard(_, ges)
     return true
 end
 
--- Swipe across cells: mark every cell on the straight line with an X.
-function Board:onSwipeBoard(_, ges)
-    local r1, c1 = self:cellAt(ges.pos.x, ges.pos.y)
-    if not r1 or not ges.end_pos then return true end
-    local ex = math.max(self.dimen.x + self.label_w, math.min(ges.end_pos.x, self.dimen.x + self.label_w + self.grid_w - 1))
-    local ey = math.max(self.dimen.y + self.label_h, math.min(ges.end_pos.y, self.dimen.y + self.label_h + self.grid_h - 1))
-    local r2, c2 = self:cellAt(ex, ey)
-    if not r2 then return true end
-    local cells = {}
-    if math.abs(r2 - r1) >= math.abs(c2 - c1) then
-        local step = r2 >= r1 and 1 or -1
-        for r = r1, r2, step do table.insert(cells, { r, c1 }) end
-    else
-        local step = c2 >= c1 and 1 or -1
-        for c = c1, c2, step do table.insert(cells, { r1, c }) end
-    end
-    self.game:onCellsSwipe(cells)
+function Board:onTouchBoard(_, ges)
+    self.swipe_points = { { x = ges.pos.x, y = ges.pos.y } }
     return true
+end
+
+function Board:onPanBoard(_, ges)
+    self.swipe_points = self.swipe_points or {}
+    if #self.swipe_points == 0 and ges.start_pos then
+        table.insert(self.swipe_points, { x = ges.start_pos.x, y = ges.start_pos.y })
+    end
+    if ges.pos then
+        table.insert(self.swipe_points, { x = ges.pos.x, y = ges.pos.y })
+    end
+    return true
+end
+
+-- Convert sampled touch positions into the ordered cells crossed by the stroke.
+function Board:onSwipeBoard(_, ges)
+    local start_pos, end_pos = ges.pos, ges.end_pos
+    local sampled_points = self.swipe_points or {}
+    self.swipe_points = nil
+    if not start_pos or not end_pos then return true end
+
+    local start_row, start_column = self:cellAt(start_pos.x, start_pos.y)
+    if not start_row then return true end
+
+    local min_x = self.dimen.x + self.label_w
+    local min_y = self.dimen.y + self.label_h
+    local max_x = min_x + self.grid_w - 1
+    local max_y = min_y + self.grid_h - 1
+    local points = {}
+    local function addPoint(point)
+        local x = math.max(min_x, math.min(point.x, max_x))
+        local y = math.max(min_y, math.min(point.y, max_y))
+        local row, column = self:cellAt(x, y)
+        if row then table.insert(points, { row, column }) end
+    end
+
+    addPoint(start_pos)
+    for _, point in ipairs(sampled_points) do addPoint(point) end
+    addPoint(end_pos)
+    self.game:onCellsSwipe(BoardPath.cells(points))
+    return true
+end
+
+function Board:onMultiSwipeBoard(_, ges)
+    return self:onSwipeBoard(nil, ges)
+end
+
+function Board:onPanReleaseBoard(_, ges)
+    local sampled_points = self.swipe_points or {}
+    local start_pos = sampled_points[1] or ges.start_pos
+    if not start_pos or not ges.pos then
+        self.swipe_points = nil
+        return true
+    end
+    return self:onSwipeBoard(nil, { pos = start_pos, end_pos = ges.pos })
 end
 
 --------------------------------------------------------------------------------

@@ -104,21 +104,35 @@ assert(game.state.marks["1,1"] and game.state.notes["1,1"] == nil)
 game:undo()
 assert(game.state.marks["1,1"] == nil and game.state.notes["1,1"][2])
 
--- A suspect swipe adds notes in one action but skips squares already marked with X.
+-- The first square controls whether a suspect swipe adds or removes notes.
 game.selected = 1
-game.state.notes["2,1"] = { [2] = true }
-game.state.notes["2,2"] = nil
+game.state.notes["2,1"] = { [1] = true, [2] = true }
 game.state.marks["2,2"] = true
-game.state.notes["2,3"] = nil
-game:onCellsSwipe({ { 2, 1 }, { 2, 2 }, { 2, 3 } })
-assert(game.state.notes["2,1"][1] and game.state.notes["2,1"][2])
-assert(game.state.notes["2,2"] == nil and game.state.marks["2,2"])
-assert(game.state.notes["2,3"][1] and not game.state.marks["2,1"] and not game.state.marks["2,3"])
--- Undo removes notes added on unmarked squares and leaves the X untouched.
-game:undo()
+game.state.notes["2,3"] = { [1] = true }
+game.state.notes["3,3"] = nil
+game:onCellsSwipe({ { 2, 1 }, { 2, 2 }, { 2, 3 }, { 3, 3 } })
 assert(game.state.notes["2,1"][1] == nil and game.state.notes["2,1"][2])
 assert(game.state.notes["2,2"] == nil and game.state.marks["2,2"])
-assert(game.state.notes["2,3"] == nil)
+assert(game.state.notes["2,3"] == nil and game.state.notes["3,3"] == nil)
+assert(not game.state.marks["2,1"] and not game.state.marks["2,3"])
+-- Undo restores every removed note and leaves the X untouched.
+game:undo()
+assert(game.state.notes["2,1"][1] and game.state.notes["2,1"][2])
+assert(game.state.notes["2,2"] == nil and game.state.marks["2,2"])
+assert(game.state.notes["2,3"][1] and game.state.notes["3,3"] == nil)
+
+-- If the first square has no note, add only missing notes and preserve existing ones.
+game.state.notes["3,1"] = { [2] = true }
+game.state.notes["3,2"] = { [1] = true, [2] = true }
+game.state.notes["3,3"] = nil
+game:onCellsSwipe({ { 3, 1 }, { 3, 2 }, { 3, 3 } })
+assert(game.state.notes["3,1"][1] and game.state.notes["3,1"][2])
+assert(game.state.notes["3,2"][1] and game.state.notes["3,2"][2])
+assert(game.state.notes["3,3"][1])
+game:undo()
+assert(game.state.notes["3,1"][1] == nil and game.state.notes["3,1"][2])
+assert(game.state.notes["3,2"][1] and game.state.notes["3,2"][2])
+assert(game.state.notes["3,3"] == nil)
 game.state.marks["2,2"] = nil
 
 -- Candidate-note highlighting persists across suspect changes and clears when selecting a tool.
