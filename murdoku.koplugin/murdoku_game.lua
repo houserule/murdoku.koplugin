@@ -422,6 +422,7 @@ end
 function Game:toggleNoteLocator()
     if not self.selected then return end
     self.locate_notes = not self.locate_notes
+    self:updateHighlight()
     self:refresh()
 end
 
@@ -563,7 +564,13 @@ end
 -- Squares the selected suspect's clue refers to (an option, on by default).
 function Game:updateHighlight()
     self.highlight = nil
-    if self.options.highlight and self.selected and not self.state.solved then
+    if self.selected and not self.state.solved and self.locate_notes then
+        local notes = {}
+        for key, candidates in pairs(self.state.notes or {}) do
+            if candidates[self.selected] then notes[key] = true end
+        end
+        if next(notes) then self.highlight = notes end
+    elseif self.options.highlight and self.selected and not self.state.solved then
         local ok, set = pcall(Parse.cells, self.puzzle, self.selected, self.state.placed)
         if ok then self.highlight = set end
     end

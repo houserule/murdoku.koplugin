@@ -325,22 +325,6 @@ function Board:paintHighlight(bb, cx, cy, cs)
     bb:paintBorder(cx + inset, cy + inset, cs - 2 * inset, cs - 2 * inset, t, C.COLOR_GRAY_6)
 end
 
-function Board:paintNoteHighlight(bb, cx, cy, cs)
-    local inset = math.max(3, math.floor(cs * 0.1))
-    local dash = math.max(2, math.floor(cs / 9))
-    local thickness = math.max(1, math.floor(cs / 30))
-    for offset = -cs, cs, dash * 3 do
-        local x = inset
-        while x <= cs - inset - dash do
-            local y = x + offset
-            if y >= inset and y + thickness <= cs - inset then
-                bb:paintRect(cx + x, cy + y, dash, thickness, C.COLOR_GRAY_8)
-            end
-            x = x + dash * 2
-        end
-    end
-end
-
 function Board:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local p, g = self.puzzle, self.game
@@ -395,10 +379,6 @@ function Board:paintTo(bb, x, y)
                     bb:paintRect(cx, cy, cs, cs, AREA_TINTS[tint_index] or C.COLOR_WHITE)
                 end
                 self:paintTexture(bb, cell, cx, cy, cs)
-                local notes = state.notes[k]
-                if g.locate_notes and selected and notes and notes[selected] then
-                    self:paintNoteHighlight(bb, cx, cy, cs)
-                end
                 if hl[k] then self:paintHighlight(bb, cx, cy, cs) end
             end
             if cell.carpet and not cell.void and not blocked then

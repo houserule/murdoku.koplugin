@@ -136,13 +136,102 @@ assert(game.state.notes["3,3"] == nil)
 game.state.marks["2,2"] = nil
 
 -- Candidate-note highlighting persists across suspect changes and clears when selecting a tool.
-game.selected = 1
+local Parse = require("murdoku_clueparse")
+Parse.cells = function(_, suspect) return { ["3," .. suspect] = true } end
+game.options = { highlight = true }
+game.updateHighlight = Game.updateHighlight
+
+local function assertHighlight(expected)
+    local actual = game.highlight
+    if not expected then
+        assert(actual == nil)
+        return
+    end
+    assert(actual)
+    for key in pairs(expected) do assert(actual[key]) end
+    for key in pairs(actual) do assert(expected[key]) end
+end
+
+game.state.notes = {
+    ["1,1"] = { [1] = true, [2] = true },
+    ["1,2"] = { [2] = true },
+    ["2,1"] = { [1] = true },
+}
+local candidate_cells = {
+    [1] = { ["1,1"] = true, ["2,1"] = true },
+    [2] = { ["1,1"] = true, ["1,2"] = true },
+}
+
+-- With a suspect selected, locator off and clue highlighting on shows eligible cells.
+game.selected, game.locate_notes, game.options.highlight = 1, false, true
+game:updateHighlight()
+assertHighlight({ ["3,1"] = true })
+
+-- Locator on replaces clue cells with that suspect's candidate-note cells.
+game.locate_notes = true
+game:updateHighlight()
+assertHighlight(candidate_cells[1])
+
+-- Locator off with clue highlighting disabled shows neither kind of box.
+game.locate_notes, game.options.highlight = false, false
+game:updateHighlight()
+assertHighlight(nil)
+
+-- Locator on still shows candidate notes when clue highlighting is disabled.
+game.locate_notes = true
+game:updateHighlight()
+assertHighlight(candidate_cells[1])
+
+-- With no suspect selected, all clue-option and locator combinations show no boxes.
+game.selected = nil
+for _, settings in ipairs({
+    { clue = true, locator = false },
+    { clue = true, locator = true },
+    { clue = false, locator = false },
+    { clue = false, locator = true },
+}) do
+    game.options.highlight = settings.clue
+    game.locate_notes = settings.locator
+    game:updateHighlight()
+    assertHighlight(nil)
+end
+
+-- The button cannot enable locator mode without a selected suspect.
+game.locate_notes = false
+game:toggleNoteLocator()
+assert(not game.locate_notes)
+
+-- Switching suspects keeps locator mode on and changes the highlighted notes.
+game.selected, game.options.highlight = 1, true
+game:toggleNoteLocator()
+assert(not game.locate_notes)
 game:toggleNoteLocator()
 assert(game.locate_notes)
 game:select(2)
 assert(game.selected == 2 and game.locate_notes)
+assertHighlight(candidate_cells[2])
 game:onSuspectTap(1)
 assert(game.selected == 1 and game.locate_notes)
+assertHighlight(candidate_cells[1])
+
+-- Turning locator mode off restores eligible cells when clue highlighting is enabled.
+game.options.highlight = true
+game:toggleNoteLocator()
+assert(not game.locate_notes)
+assertHighlight({ ["3,1"] = true })
+game:toggleNoteLocator()
+assert(game.locate_notes)
+assertHighlight(candidate_cells[1])
+
+-- Turning locator mode off restores clue boxes only when its option is enabled.
+game.options.highlight = false
+game:updateHighlight()
+game:toggleNoteLocator()
+assert(not game.locate_notes)
+assertHighlight(nil)
+game.options.highlight = true
+game:updateHighlight()
+assertHighlight({ ["3,1"] = true })
 game:setTool("mark")
 assert(game.selected == nil and not game.locate_notes)
 
