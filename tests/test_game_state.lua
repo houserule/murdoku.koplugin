@@ -70,4 +70,20 @@ assert(game.state.marks["1,1"] and game.state.notes["1,1"] == nil)
 game:undo()
 assert(game.state.marks["1,1"] == nil and game.state.notes["1,1"][2])
 
+-- Swiping with a suspect selected adds their note across the cells in one action.
+game.selected = 1
+game.state.notes["2,1"] = { [2] = true }
+game.state.notes["2,2"] = { [2] = true }
+game.state.notes["2,3"] = nil
+game:onCellsSwipe({ { 2, 1 }, { 2, 2 }, { 2, 3 } })
+assert(game.state.notes["2,1"][1] and game.state.notes["2,1"][2])
+assert(game.state.notes["2,2"][1] and game.state.notes["2,2"][2])
+assert(game.state.notes["2,3"][1] and not game.state.marks["2,1"] and not game.state.marks["2,2"]
+    and not game.state.marks["2,3"])
+-- Undo removes the newly added notes while retaining candidates that were already marked.
+game:undo()
+assert(game.state.notes["2,1"][1] == nil and game.state.notes["2,1"][2])
+assert(game.state.notes["2,2"][1] == nil and game.state.notes["2,2"][2])
+assert(game.state.notes["2,3"] == nil)
+
 print("Game state checks passed")

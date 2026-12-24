@@ -158,7 +158,7 @@ M.HOW_TO_PLAY = [[
 <li>With a suspect selected, <b>tap a square</b> to pencil in a <b>note</b> (a small letter). Tap again to remove it.</li>
 <li>With a suspect selected, <b>hold a square</b> to <b>place</b> them there (a big letter). The rest of their row and column are crossed out for you, and the selection is cleared. Taking them off again removes those automatic X marks; the ones you made stay.</li>
 <li>With nobody selected, <b>tap a square</b> to cross it out with an <b>X</b>, or tap a placed person to select them again (hold another square to move them).</li>
-<li><b>Swipe</b> across a row or column of squares to cross them all out.</li>
+<li>With a suspect selected, <b>swipe</b> across a row or column to add notes for them in those squares. With nobody selected, a swipe crosses the squares out.</li>
 <li><b>Hold</b> a square to see what's there, or hold a suspect to read their clue in full.</li>
 </ul>
 <p>The toolbar under the board, from left to right:</p>

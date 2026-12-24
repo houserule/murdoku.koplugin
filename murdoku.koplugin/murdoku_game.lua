@@ -9,7 +9,8 @@ Finger-friendly controls (no stylus needed), matching murdoku.com:
   * With nobody selected: tap a square to toggle an X; tap a placed person
     to select them.
   * Toolbar: X (mark mode), eraser, undo, hint, check, menu.
-  * Swipe across squares to X out a whole line at once.
+    * Swipe across squares to note a whole line for the selected suspect, or X
+        out a whole line when nobody is selected.
   * Hold a square (with nobody selected) or a suspect for details.
 --]]
 
@@ -529,6 +530,24 @@ end
 function Game:onCellsSwipe(cells)
     if self.state.solved then return end
     local p = self.puzzle
+    if self.selected and not self.tool then
+        local suspect = self.selected
+        self:action(function()
+            for _, rc in ipairs(cells) do
+                local r, c = rc[1], rc[2]
+                local k = r .. "," .. c
+                if Puzzle.standable(p, r, c) and not self:occupantAt(r, c) then
+                    local notes = self.state.notes[k] or {}
+                    if not notes[suspect] then
+                        notes = deepcopy(notes)
+                        notes[suspect] = true
+                        self:change("notes", k, notes)
+                    end
+                end
+            end
+        end)
+        return
+    end
     -- if every empty square on the line is already crossed, uncross them instead
     local all_marked = true
     for _, rc in ipairs(cells) do
@@ -672,6 +691,7 @@ function Game:showQuickTips()
     UIManager:show(InfoMessage:new{
         text = "Quick tips\n\n"
             .. "• Tap a suspect, then tap squares to note where they might be.\n"
+            .. "• With a suspect selected, swipe across squares to note them all.\n"
             .. "• Hold a square to place the selected suspect there.\n"
             .. "• With nobody selected, a tap crosses a square out.\n"
             .. "• Dark squares are obstacles: nobody can stand there.\n"
