@@ -131,7 +131,7 @@ function Game:buildLayout()
     local body_h = sh - self.title_bar:getHeight() - margin
 
     local function makeToolbar(width)
-        local function toolActive(t) return function() return self.tool == t end end
+        local function toolActive(t) return function() return self:isToolActive(t) end end
         return Widgets.Toolbar:new{
             width = width,
             height = Screen:scaleBySize(46),
@@ -275,6 +275,10 @@ function Game:setTool(tool)
     self:updateHighlight()
     self:updateClue()
     self:refresh()
+end
+
+function Game:isToolActive(tool)
+    return self.tool == tool or (tool == "mark" and self.tool == nil and self.selected == nil)
 end
 
 -- Text for the strip above the suspect cards.

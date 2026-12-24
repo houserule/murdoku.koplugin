@@ -38,6 +38,15 @@ game.refresh = function() end
 game.updateHighlight = function() end
 game.updateClue = function() end
 
+-- The default unselected state shows X active, while selection and Eraser override it.
+assert(game:isToolActive("mark"))
+game.selected = 1
+assert(not game:isToolActive("mark"))
+game.selected = nil
+game.tool = "erase"
+assert(not game:isToolActive("mark") and game:isToolActive("erase"))
+game.tool = nil
+
 -- Fixing suspect 1 clears their notes everywhere, but keeps other suspects' notes.
 game:place(1, 3, 3)
 assert(game.state.placed[1][1] == 3 and game.state.placed[1][2] == 3)
